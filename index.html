@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <title>TNB Simulation</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #111;
+      font-family: sans-serif;
+    }
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 10px;
+      border-radius: 8px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152/build/three.min.js"></script>
+
+<script>
+/* ---------- Scene ---------- */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(
+  60, window.innerWidth / window.innerHeight, 0.1, 100
+);
+camera.position.set(5, 5, 5);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* ---------- Curve ---------- */
+function curve(t) {
+  return new THREE.Vector3(
+    Math.cos(t),
+    Math.sin(t),
+    0.2 * t
+  );
+}
+
+/* Draw trajectory */
+const points = [];
+for (let t = 0; t < 20; t += 0.05) {
+  points.push(curve(t));
+}
+const curveGeom = new THREE.BufferGeometry().setFromPoints(points);
+const curveLine = new THREE.Line(
+  curveGeom,
+  new THREE.LineBasicMaterial({ color: 0xffffff })
+);
+scene.add(curveLine);
+
+/* ---------- T N B arrows ---------- */
+function makeArrow(color) {
+  return new THREE.ArrowHelper(
+    new THREE.Vector3(1,0,0),
+    new THREE.Vector3(0,0,0),
+    1,
+    color
+  );
+}
+
+const Tarrow = makeArrow(0xff0000);
+const Narrow = makeArrow(0x00ff00);
+const Barrow = makeArrow(0x0000ff);
+
+scene.add(Tarrow, Narrow, Barrow);
+
+/* ---------- Animation ---------- */
+let t = 0;
+const dt = 0.01;
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const p = curve(t);
+  const pNext = curve(t + dt);
+  const pNext2 = curve(t + 2*dt);
+
+  // Tangent
+  const T = pNext.clone().sub(p).normalize();
+
+  // Normal
+  const T2 = pNext2.clone().sub(pNext).normalize();
+  const N = T2.clone().sub(T).normalize();
+
+  // Binormal
+  const B = new THREE.Vector3().crossVectors(T, N).normalize();
+
+  Tarrow.position.copy(p);
+  Narrow.position.copy(p);
+  Barrow.position.copy(p);
+
+  Tarrow.setDirection(T);
+  Narrow.setDirection(N);
+  Barrow.setDirection(B);
+
+  t += dt;
+  if (t > 18) t = 0;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+/* ---------- Resize ---------- */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
